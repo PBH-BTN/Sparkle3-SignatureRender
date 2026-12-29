@@ -1,4 +1,4 @@
-# Sparkle3-SignatureRender
+# sparkle3-html-render
 
 Standalone, high-concurrency HTML/CSS/JS **WebP** renderer service for [Sparkle 3](https://github.com/PBH-BTN/Sparkle3).
 
@@ -23,7 +23,7 @@ openssl rand -hex 32
 GitHub Actions 会自动发布多架构镜像（`linux/amd64`、`linux/arm64`）到：
 
 ```text
-ghcr.io/pbh-btn/sparkle3-signature-render:latest
+ghcr.io/pbh-btn/sparkle3-html-render:latest
 ```
 
 ### 方式 1：Docker Compose（推荐）
@@ -33,8 +33,8 @@ ghcr.io/pbh-btn/sparkle3-signature-render:latest
 ```yaml
 services:
   signature-render:
-    image: ghcr.io/pbh-btn/sparkle3-signature-render:latest
-    container_name: sparkle3-signature-render
+    image: ghcr.io/pbh-btn/sparkle3-html-render:latest
+    container_name: sparkle3-html-render
     restart: unless-stopped
     ipc: host # 避免 Chromium 共享内存不足崩溃
     ports:
@@ -63,7 +63,7 @@ services:
       SQLITE_PATH: "/app/data/cache-meta.sqlite"
       # 若改为 METADATA_STORE: "redis"，再填写：
       # REDIS_URL: "redis://:password@redis-host:6379/0"
-      # REDIS_PREFIX: "sparkle:sigrender:"
+      # REDIS_PREFIX: "sparkle:htmlrender:"
 
       # 并发与背压（按机器 CPU/内存调整）
       MAX_CONCURRENCY: "4"     # 同时渲染页面数（建议约 1~2 倍 CPU 核数）
@@ -84,14 +84,14 @@ curl http://127.0.0.1:8787/health
 ### 方式 2：单条 `docker run`
 
 ```bash
-docker run -d --name signature-render \
+docker run -d --name html-render \
   --restart unless-stopped \
   --ipc=host \
   -p 8787:8787 \
   -v $(pwd)/data:/app/data \
   -e RENDER_SECRET="替换为你生成的长随机密钥" \
   -e MAX_CONCURRENCY=4 \
-  ghcr.io/pbh-btn/sparkle3-signature-render:latest
+  ghcr.io/pbh-btn/sparkle3-html-render:latest
 ```
 
 ---

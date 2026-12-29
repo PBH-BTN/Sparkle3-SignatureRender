@@ -90,7 +90,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     metadataStore: metadataStoreRaw,
     sqlitePath: env.SQLITE_PATH?.trim() || './data/cache-meta.sqlite',
     redisUrl,
-    redisPrefix: env.REDIS_PREFIX?.trim() || 'sparkle:sigrender:',
+    redisPrefix: env.REDIS_PREFIX?.trim() || 'sparkle:htmlrender:',
     maxConcurrency: intEnv(env, 'MAX_CONCURRENCY', 4, 1, 64),
     maxQueueSize: intEnv(env, 'MAX_QUEUE_SIZE', 32, 0, 1024),
     queueTimeoutMs: intEnv(env, 'QUEUE_TIMEOUT_MS', 3000, 100, 60000),

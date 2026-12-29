@@ -35,6 +35,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error('Failed to start Sparkle3-SignatureRender:', err)
+  console.error('Failed to start sparkle3-html-render:', err)
   process.exit(1)
 })
