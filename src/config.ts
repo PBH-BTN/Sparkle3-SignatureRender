@@ -13,6 +13,7 @@ export interface AppConfig {
   maxWidth: number
   maxHeight: number
   maxBodyBytes: number
+  webpQuality: number
   timestampSkewMs: number
   nonceTtlMs: number
   chromiumExecutablePath?: string
@@ -64,6 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     maxWidth: intEnv(env, 'MAX_WIDTH', 1600, 16, 4096),
     maxHeight: intEnv(env, 'MAX_HEIGHT', 1200, 16, 4096),
     maxBodyBytes: intEnv(env, 'MAX_BODY_BYTES', 2 * 1024 * 1024, 1024, 20 * 1024 * 1024),
+    webpQuality: intEnv(env, 'WEBP_QUALITY', 82, 1, 100),
     timestampSkewMs: intEnv(env, 'TIMESTAMP_SKEW_MS', 60_000, 1000, 600_000),
     nonceTtlMs: intEnv(env, 'NONCE_TTL_MS', 120_000, 5000, 900_000),
     chromiumExecutablePath: executablePath || undefined,

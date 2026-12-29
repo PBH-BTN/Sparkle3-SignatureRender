@@ -37,7 +37,7 @@ export function buildRenderSchema(config: AppConfig) {
     width: z.number().int().min(16).max(config.maxWidth),
     height: z.number().int().min(16).max(config.maxHeight),
     scaleFactor: z.number().min(0.5).max(3).default(1),
-    format: z.enum(['png', 'webp']).default('png'),
+    format: z.enum(['png', 'webp']).default('webp'),
     payload: z.record(z.string(), z.unknown()).default({}),
   })
 }
@@ -108,9 +108,10 @@ export function createServer(config: AppConfig, renderer: RendererLike): Fastify
 
     try {
       const buffer = await renderer.render(parsed.data)
+      const contentType = parsed.data.format === 'png' ? 'image/png' : 'image/webp'
       return reply
         .code(200)
-        .header('Content-Type', 'image/png')
+        .header('Content-Type', contentType)
         .header('Cache-Control', 'no-store')
         .send(buffer)
     } catch (err) {

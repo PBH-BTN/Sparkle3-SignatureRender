@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from 'playwright'
 import type { AppConfig } from './config.js'
 
 export interface RenderRequest {
@@ -41,6 +41,7 @@ export class RendererTimeoutError extends Error {
 interface WorkerSlot {
   context: BrowserContext
   page: Page
+  cdp: CDPSession
   scaleFactor: number
   width: number
   height: number
@@ -312,9 +313,14 @@ export class SignatureRendererPool {
     })
     const page = await context.newPage()
     page.setDefaultTimeout(this.config.renderTimeoutMs)
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Emulation.setDefaultBackgroundColorOverride', {
+      color: { r: 0, g: 0, b: 0, a: 0 },
+    })
     return {
       context,
       page,
+      cdp,
       scaleFactor: req.scaleFactor,
       width: req.width,
       height: req.height,
@@ -344,18 +350,20 @@ export class SignatureRendererPool {
       })
       .catch(() => undefined)
 
-    const screenshotOptions =
-      req.format === 'webp'
-        ? { type: 'png' as const, omitBackground: false, timeout: this.config.renderTimeoutMs }
-        : { type: 'png' as const, omitBackground: true, timeout: this.config.renderTimeoutMs }
+    const clip = {
+      x: 0,
+      y: 0,
+      width: req.width,
+      height: req.height,
+      scale: req.scaleFactor,
+    }
+    const captureParams =
+      req.format === 'png'
+        ? { format: 'png' as const, clip }
+        : { format: 'webp' as const, quality: this.config.webpQuality, clip }
 
-    // Note: Playwright's native screenshot supports png/jpeg; return PNG for reliable alpha support.
-    const pngBuffer = await worker.page.screenshot({
-      ...screenshotOptions,
-      clip: { x: 0, y: 0, width: req.width, height: req.height },
-      animations: 'disabled',
-    })
-    return pngBuffer
+    const result = await worker.cdp.send('Page.captureScreenshot', captureParams)
+    return Buffer.from(result.data, 'base64')
   }
 
   private async resetAndReturnWorker(worker: WorkerSlot): Promise<void> {

@@ -28,7 +28,7 @@ Every `/v1/*` request requires HMAC-SHA256 authentication with replay protection
 
 - `GET /health` — unauthenticated liveness check (`{ "status": "ok" }`).
 - `GET /v1/status` — authenticated pool telemetry & version.
-- `POST /v1/render` — authenticated HTML/CSS/JS render returning `image/png` or `image/webp`.
+- `POST /v1/render` — authenticated HTML/CSS/JS render returning native `image/webp` by default (configurable `WEBP_QUALITY`, default `82`) or `image/png` when requested.
 
 ## Run Locally
 

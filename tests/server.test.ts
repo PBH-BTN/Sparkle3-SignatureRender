@@ -67,9 +67,9 @@ describe('server', () => {
     await app.close()
   })
 
-  it('renders png on valid /v1/render request', async () => {
+  it('renders webp by default and png when requested on /v1/render', async () => {
     const app = createServer(testConfig(), fakeRenderer())
-    const body = Buffer.from(
+    const webpBody = Buffer.from(
       JSON.stringify({
         html: '<div>Hello</div>',
         css: 'div { color: white; }',
@@ -77,24 +77,44 @@ describe('server', () => {
         width: 400,
         height: 120,
         scaleFactor: 1,
-        format: 'png',
         payload: { a: 1 },
       }),
     )
 
-    const res = await app.inject({
+    const webpRes = await app.inject({
       method: 'POST',
       url: '/v1/render',
-      payload: body,
+      payload: webpBody,
       headers: {
         'content-type': 'application/json',
-        ...authHeaders('POST', '/v1/render', body, 'render-nonce-1'),
+        ...authHeaders('POST', '/v1/render', webpBody, 'render-nonce-webp'),
       },
     })
 
-    expect(res.statusCode).toBe(200)
-    expect(res.headers['content-type']).toBe('image/png')
-    expect(res.rawPayload.length).toBe(8)
+    expect(webpRes.statusCode).toBe(200)
+    expect(webpRes.headers['content-type']).toBe('image/webp')
+    expect(webpRes.rawPayload.length).toBe(8)
+
+    const pngBody = Buffer.from(
+      JSON.stringify({
+        html: '<div>Hello</div>',
+        width: 400,
+        height: 120,
+        format: 'png',
+      }),
+    )
+    const pngRes = await app.inject({
+      method: 'POST',
+      url: '/v1/render',
+      payload: pngBody,
+      headers: {
+        'content-type': 'application/json',
+        ...authHeaders('POST', '/v1/render', pngBody, 'render-nonce-png'),
+      },
+    })
+
+    expect(pngRes.statusCode).toBe(200)
+    expect(pngRes.headers['content-type']).toBe('image/png')
     await app.close()
   })
 
