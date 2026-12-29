@@ -14,7 +14,7 @@ FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.9.1 --activate \
     && apt-get update \
-    && apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji ca-certificates \
+    && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk fonts-noto-color-emoji ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -fv
 
