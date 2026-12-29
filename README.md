@@ -32,3 +32,11 @@ Deploy one or more instances and register them in **Sparkle 3 Admin → Applicat
 ## Environment Variables
 
 See `.env.example` for all supported options.
+
+## CI & GHCR Publishing
+
+`.github/workflows/ci-ghcr.yml` runs on pushes to `main`/`master`, `v*` tags, pull requests, and manual dispatches:
+
+- Runs `typecheck`, `test`, and `build` on Node.js 24 + pnpm 12.9.1.
+- Uploads compiled build artifacts (`dist/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.env.example`, `Dockerfile`) as a workflow artifact on non-PR runs.
+- Builds multi-arch (`linux/amd64`, `linux/arm64`) Docker images and pushes to `ghcr.io/<owner>/<repo>` on non-PR runs (PRs run a `linux/amd64` build check only without pushing or uploading artifacts).
