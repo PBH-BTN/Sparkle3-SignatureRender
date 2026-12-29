@@ -17,7 +17,10 @@ function testConfig() {
 function fakeRenderer(overrides: Partial<RendererLike> = {}): RendererLike {
   return {
     async render() {
-      return Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+      return {
+        buffer: Buffer.from('RIFF\x00\x00\x00\x00WEBP'),
+        contentType: 'image/webp',
+      }
     },
     status() {
       return {
@@ -63,13 +66,14 @@ describe('server', () => {
     })
     expect(ok.statusCode).toBe(200)
     expect(ok.json().maxConcurrency).toBe(2)
+    expect(ok.json().defaultFormat).toBe('webp')
 
     await app.close()
   })
 
-  it('renders webp by default and png when requested on /v1/render', async () => {
+  it('renders webp by default on valid /v1/render request', async () => {
     const app = createServer(testConfig(), fakeRenderer())
-    const webpBody = Buffer.from(
+    const body = Buffer.from(
       JSON.stringify({
         html: '<div>Hello</div>',
         css: 'div { color: white; }',
@@ -81,40 +85,18 @@ describe('server', () => {
       }),
     )
 
-    const webpRes = await app.inject({
+    const res = await app.inject({
       method: 'POST',
       url: '/v1/render',
-      payload: webpBody,
+      payload: body,
       headers: {
         'content-type': 'application/json',
-        ...authHeaders('POST', '/v1/render', webpBody, 'render-nonce-webp'),
+        ...authHeaders('POST', '/v1/render', body, 'render-nonce-1'),
       },
     })
 
-    expect(webpRes.statusCode).toBe(200)
-    expect(webpRes.headers['content-type']).toBe('image/webp')
-    expect(webpRes.rawPayload.length).toBe(8)
-
-    const pngBody = Buffer.from(
-      JSON.stringify({
-        html: '<div>Hello</div>',
-        width: 400,
-        height: 120,
-        format: 'png',
-      }),
-    )
-    const pngRes = await app.inject({
-      method: 'POST',
-      url: '/v1/render',
-      payload: pngBody,
-      headers: {
-        'content-type': 'application/json',
-        ...authHeaders('POST', '/v1/render', pngBody, 'render-nonce-png'),
-      },
-    })
-
-    expect(pngRes.statusCode).toBe(200)
-    expect(pngRes.headers['content-type']).toBe('image/png')
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toBe('image/webp')
     await app.close()
   })
 

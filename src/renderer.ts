@@ -1,5 +1,6 @@
-import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from 'playwright'
-import type { AppConfig } from './config.js'
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import sharp from 'sharp'
+import type { AppConfig, ImageFormat } from './config.js'
 
 export interface RenderRequest {
   html: string
@@ -8,8 +9,13 @@ export interface RenderRequest {
   width: number
   height: number
   scaleFactor: number
-  format: 'png' | 'webp'
+  format: ImageFormat
   payload: Record<string, unknown>
+}
+
+export interface RenderOutput {
+  buffer: Buffer
+  contentType: 'image/webp' | 'image/png'
 }
 
 export interface RendererStatus {
@@ -41,7 +47,6 @@ export class RendererTimeoutError extends Error {
 interface WorkerSlot {
   context: BrowserContext
   page: Page
-  cdp: CDPSession
   scaleFactor: number
   width: number
   height: number
@@ -102,6 +107,20 @@ ${req.js}
 </html>`
 }
 
+export async function encodeImageOutput(
+  pngBuffer: Buffer,
+  format: ImageFormat,
+  webpQuality: number,
+): Promise<RenderOutput> {
+  if (format === 'webp') {
+    const webpBuffer = await sharp(pngBuffer)
+      .webp({ quality: webpQuality, alphaQuality: 90, effort: 4 })
+      .toBuffer()
+    return { buffer: webpBuffer, contentType: 'image/webp' }
+  }
+  return { buffer: pngBuffer, contentType: 'image/png' }
+}
+
 const CHROMIUM_ARGS = [
   '--disable-gpu',
   '--disable-dev-shm-usage',
@@ -144,7 +163,7 @@ export class SignatureRendererPool {
     }
   }
 
-  async render(req: RenderRequest): Promise<Buffer> {
+  async render(req: RenderRequest): Promise<RenderOutput> {
     if (this.closed) {
       throw new RendererOverloadedError('Renderer pool is shutting down')
     }
@@ -155,7 +174,8 @@ export class SignatureRendererPool {
     let recycle = false
     try {
       worker = await this.checkoutWorker(req)
-      const buffer = await this.executeInWorker(worker, req)
+      const pngBuffer = await this.executeInWorker(worker, req)
+      const output = await encodeImageOutput(pngBuffer, req.format, this.config.webpQuality)
       const durationMs = Date.now() - startedAt
       this.totalRendered += 1
       this.avgRenderMs = this.totalRendered === 1
@@ -166,7 +186,7 @@ export class SignatureRendererPool {
       if (worker.uses >= this.config.workerMaxUses) {
         recycle = true
       }
-      return buffer
+      return output
     } catch (error) {
       this.totalFailed += 1
       recycle = true
@@ -274,7 +294,6 @@ export class SignatureRendererPool {
   }
 
   private async checkoutWorker(req: RenderRequest): Promise<WorkerSlot> {
-    // Prefer an idle worker whose deviceScaleFactor matches to avoid recreating the context.
     const matchIdx = this.idleWorkers.findIndex(
       (w) => w.scaleFactor === req.scaleFactor && !w.page.isClosed(),
     )
@@ -288,7 +307,6 @@ export class SignatureRendererPool {
       return worker
     }
 
-    // If pool has a mismatched idle worker and we would exceed concurrency, recycle it.
     if (this.idleWorkers.length > 0 && this.idleWorkers.length + this.activeRenders > this.config.maxConcurrency) {
       const evicted = this.idleWorkers.shift()
       if (evicted) await this.disposeWorker(evicted)
@@ -313,14 +331,9 @@ export class SignatureRendererPool {
     })
     const page = await context.newPage()
     page.setDefaultTimeout(this.config.renderTimeoutMs)
-    const cdp = await context.newCDPSession(page)
-    await cdp.send('Emulation.setDefaultBackgroundColorOverride', {
-      color: { r: 0, g: 0, b: 0, a: 0 },
-    })
     return {
       context,
       page,
-      cdp,
       scaleFactor: req.scaleFactor,
       width: req.width,
       height: req.height,
@@ -335,7 +348,6 @@ export class SignatureRendererPool {
       timeout: this.config.renderTimeoutMs,
     })
 
-    // Wait for template's __SIG_READY__() hook (short fallback) and web/inline fonts.
     await worker.page
       .waitForFunction('window.__SIG_READY_FLAG__ === true', undefined, {
         timeout: Math.min(this.config.readyWaitMs, this.config.renderTimeoutMs),
@@ -350,20 +362,13 @@ export class SignatureRendererPool {
       })
       .catch(() => undefined)
 
-    const clip = {
-      x: 0,
-      y: 0,
-      width: req.width,
-      height: req.height,
-      scale: req.scaleFactor,
-    }
-    const captureParams =
-      req.format === 'png'
-        ? { format: 'png' as const, clip }
-        : { format: 'webp' as const, quality: this.config.webpQuality, clip }
-
-    const result = await worker.cdp.send('Page.captureScreenshot', captureParams)
-    return Buffer.from(result.data, 'base64')
+    return worker.page.screenshot({
+      type: 'png',
+      omitBackground: true,
+      timeout: this.config.renderTimeoutMs,
+      clip: { x: 0, y: 0, width: req.width, height: req.height },
+      animations: 'disabled',
+    })
   }
 
   private async resetAndReturnWorker(worker: WorkerSlot): Promise<void> {
